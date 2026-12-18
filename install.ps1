@@ -172,14 +172,22 @@ if (-not $SkipClangd) {
             $tmpZip = Join-Path $env:TEMP 'clangd-windows-23.1.0.zip'
             $downloaded = $false
             foreach ($u in $clangdUrls) {
-                try {
-                    if (Test-Path -LiteralPath $tmpZip) { Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue }
-                    Write-Info "  try $u"
-                    curl.exe -L --retry 2 --retry-all-errors -m 900 --fail -o $tmpZip $u 2>$null
-                    $ok = (Test-Path -LiteralPath $tmpZip) -and ((Get-Item $tmpZip).Length -gt 20MB)
-                    if ($ok) { $downloaded = $true; break }
+                if ($downloaded) { break }
+                Write-Info "  try $u"
+                # 镜像对大文件容易断流：用 -C - 断点续传，最多重试 4 轮
+                for ($attempt = 1; $attempt -le 4; $attempt++) {
+                    if (Test-Path -LiteralPath $tmpZip) {
+                        $len = (Get-Item $tmpZip).Length
+                        if ($len -gt 20MB) { $downloaded = $true; break }
+                    }
+                    curl.exe -L -C - --retry 2 -m 600 --fail -o $tmpZip $u 2>$null
+                    if ((Test-Path -LiteralPath $tmpZip) -and ((Get-Item $tmpZip).Length -gt 20MB)) {
+                        $downloaded = $true
+                        break
+                    }
+                    Write-Info ("    attempt {0} incomplete, retrying..." -f $attempt)
+                    Start-Sleep -Seconds 2
                 }
-                catch { }
             }
             if ($downloaded) {
                 $ClangdZip = $tmpZip

@@ -26,7 +26,8 @@
 ## 快速开始
 
 ```powershell
-git clone https://github.com/ZHANG12345767/zed-keil-kit.git
+# HTTPS 不通时用 SSH（github.com:22 一般可用），或直接下载 Release 里的 zip
+git clone git@github.com:ZHANG12345767/zed-keil-kit.git
 cd zed-keil-kit
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
