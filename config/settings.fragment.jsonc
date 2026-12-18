@@ -1,0 +1,74 @@
+// ---------------------------------------------------------------------------
+// settings.fragment.jsonc — 手动合并用片段（install.ps1 -Mode fragment 时使用）
+//
+// 把下面各段合并进 %APPDATA%\Zed\settings.json（保留你原有的其它字段）。
+// 注意：所有路径都是绝对路径，换机器/换用户名时必须替换
+//       <KIT>      = 安装目录，默认 %LOCALAPPDATA%\Programs\zed-keil-kit
+//       <PS>       = C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+// ---------------------------------------------------------------------------
+{
+  // 1) clangd：用包装脚本启动，启动前自动生成 compile_commands.json
+  "lsp": {
+    "clangd": {
+      "binary": {
+        "path": "<PS>",
+        "arguments": [
+          "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+          "-ExecutionPolicy", "Bypass",
+          "-File", "<KIT>\\bin\\clangd-wrap.ps1",
+          "--background-index",
+          "--header-insertion=never",
+          "--pch-storage=memory",
+        ],
+      },
+    },
+  },
+
+  // 2) 只显示代码：隐藏 Keil 编译产物 / clangd 缓存
+  "file_scan_exclusions": [
+    "**/.git", "**/.svn", "**/.hg", "**/__pycache__", "**/.cache",
+    "**/Objects", "**/Listings", "**/Output", "**/DebugConfig", "**/build",
+    "**/*.map", "**/*.hex", "**/*.bin", "**/*.axf", "**/*.elf", "**/*.o", "**/*.obj",
+    "**/*.lst", "**/*.crf", "**/*.dep", "**/*.lnp", "**/*.d", "**/*.__i", "**/*.iex",
+    "**/*.scvd", "**/*.build_log.htm", "**/*.uvguix.*", "**/*.uvoptx",
+  ],
+
+  // 3) 关掉字体连字：否则 != 会显示成 ≠、-> 显示成箭头
+  "buffer_font_features": {
+    "calt": false,
+    "liga": false,
+    "clig": false,
+  },
+
+  // 4) C / C++：4 空格缩进 + AStyle 外部格式化器
+  "languages": {
+    "C": {
+      "hard_tabs": false,
+      "tab_size": 4,
+      "formatter": {
+        "external": {
+          "command": "<PS>",
+          "arguments": [
+            "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+            "-ExecutionPolicy", "Bypass",
+            "-File", "<KIT>\\bin\\astyle-wrap.ps1",
+          ],
+        },
+      },
+    },
+    "C++": {
+      "hard_tabs": false,
+      "tab_size": 4,
+      "formatter": {
+        "external": {
+          "command": "<PS>",
+          "arguments": [
+            "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden",
+            "-ExecutionPolicy", "Bypass",
+            "-File", "<KIT>\\bin\\astyle-wrap.ps1",
+          ],
+        },
+      },
+    },
+  },
+}

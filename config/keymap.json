@@ -1,0 +1,37 @@
+// Zed keymap — Notepad++ 风格补充 + AStyle 格式化 + Keil 编译
+// 基础方案：settings.json 里 "base_keymap": "VSCode"
+// 这里只覆盖 Notepad++ 用户肌肉记忆里和 Zed 默认不同的键位，以及 Keil 相关快捷键。
+// 查看/调整：命令面板 `zed: open keymap`，或 ctrl-k ctrl-s 打开键盘映射编辑器。
+[
+  {
+    "context": "Editor",
+    "bindings": {
+      // —— Notepad++ 习惯 ——
+      "ctrl-d": "editor::DuplicateLineDown", // N++ 复制当前行
+      "ctrl-l": "editor::DeleteLine", // N++ 删除当前行
+      "ctrl-shift-up": "editor::MoveLineUp", // N++ 上移当前行
+      "ctrl-shift-down": "editor::MoveLineDown", // N++ 下移当前行
+      "ctrl-q": [
+        "editor::ToggleComments",
+        { "advance_downwards": false, "comment_empty_lines": true },
+      ], // N++ 切换行注释（原本 ctrl-q 是“退出 Zed”，已被覆盖）
+      "ctrl-shift-q": "editor::ToggleBlockComments", // N++ 切换块注释
+
+      // —— 被覆盖的 Zed 原生功能，挪到 ctrl-alt-* ——
+      "ctrl-alt-d": ["editor::SelectNext", { "replace_newest": false }], // 多光标：选中下一个相同文本
+      "ctrl-alt-l": "editor::SelectLine", // 选中整行
+
+      // —— 格式化：调用 AStyle（Ctrl+Alt+F）——
+      "ctrl-alt-f": "editor::Format", // 全文件格式化
+      "ctrl-alt-shift-f": "editor::FormatSelections", // 只格式化选中部分
+    },
+  },
+  {
+    "context": "Workspace",
+    "bindings": {
+      // —— Keil 编译（F7 与 Keil 一致）——
+      "f7": ["task::Spawn", { "task_name": "Keil: 编译 (Build)" }],
+      "shift-f7": ["task::Spawn", { "task_name": "Keil: 全量重编译 (Rebuild)" }],
+    },
+  },
+]
