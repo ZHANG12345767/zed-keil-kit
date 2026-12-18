@@ -180,12 +180,19 @@ if (-not $SkipClangd) {
                         $len = (Get-Item $tmpZip).Length
                         if ($len -gt 20MB) { $downloaded = $true; break }
                     }
-                    curl.exe -L -C - --retry 2 -m 600 --fail -o $tmpZip $u 2>$null
+                    $errFile = Join-Path $env:TEMP 'clangd-dl.err'
+                    $curlArgs = @('-L', '-C', '-', '--retry', '2', '-m', '600', '--fail', '-o', $tmpZip, $u)
+                    $exit = -1
+                    try {
+                        $cp = Start-Process -FilePath 'curl.exe' -ArgumentList $curlArgs -NoNewWindow -Wait -PassThru -RedirectStandardError $errFile -ErrorAction Stop
+                        $exit = $cp.ExitCode
+                    }
+                    catch { $exit = -1 }
                     if ((Test-Path -LiteralPath $tmpZip) -and ((Get-Item $tmpZip).Length -gt 20MB)) {
                         $downloaded = $true
                         break
                     }
-                    Write-Info ("    attempt {0} incomplete, retrying..." -f $attempt)
+                    Write-Info ("    attempt {0} incomplete (curl exit {1}), retrying..." -f $attempt, $exit)
                     Start-Sleep -Seconds 2
                 }
             }

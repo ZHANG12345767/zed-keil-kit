@@ -13,7 +13,7 @@
 
 | 问题 | 原因 | 套件的解法 |
 |---|---|---|
-| Zed 里 F12 不能跳转 | Zed 依赖 clangd，但自动下载走 GitHub（被墙） | 内置 `clangd-windows-23.1.0.zip`，离线安装 |
+| Zed 里 F12 不能跳转 | Zed 依赖 clangd，但自动下载走 GitHub（被墙） | 自动下载 clangd（内置多个镜像地址，断点续传） |
 | 跳转只在单文件内有效 | Keil 工程没有 `compile_commands.json` | 包装器在 clangd 启动前自动生成 |
 | 不知道有没有编译错误 | Zed 不认 Keil 工程文件 | 任务调用 `UV4.exe` 编译，输出可点击的 `文件:行: 错误` |
 | 侧栏全是 `.hex/.map/Objects` | 默认扫描整个目录 | `file_scan_exclusions` 只留源码 |
@@ -47,12 +47,9 @@ zed-keil-kit\
 │  └─ keil-build.ps1        UV4 编译 + 日志解析（F7 调用它）
 ├─ config\
 │  ├─ keymap.json           键位（Notepad++ 风格 + Ctrl+Alt+F + F7）
-│  ├─ zed-tasks.json        Zed 任务定义（Keil 编译 / 全量重编译）
 │  └─ settings.fragment.jsonc  手动合并用片段
 ├─ tools\
 │  └─ keil2clangd.py        批量 .uvprojx → compile_commands.json（需 python）
-├─ vendor\
-│  └─ clangd-windows-23.1.0.zip   离线 clangd（28 MB）
 └─ backup\                  安装时自动生成的配置备份
 ```
 
@@ -72,7 +69,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 | `-InstallDir` | `%LOCALAPPDATA%\Programs\zed-keil-kit` | 套件安装位置 |
 | `-ZedConfigDir` | `%APPDATA%\Zed` | Zed 配置目录 |
 | `-AstylePath` | 自动探测 | AStyle 非标准位置时指定 |
-| `-ClangdZip` | `vendor\...zip` | 换用别的 clangd 包 |
+| `-ClangdZip` | 自动下载 | 用本地 zip 代替在线下载 |
 | `-Mode fragment` | `merge` | 只解压，不动 Zed 配置 |
 | `-SkipClangd` | — | 已有 clangd，跳过解压 |
 | `-Force` | — | 覆盖已存在文件 |
@@ -208,7 +205,7 @@ powershell ... -File .\verify.ps1 -ProjectDir "D:\zq\Firmware\...\AC88_Modbus_N3
 
 | 现象 | 原因 / 处理 |
 |---|---|
-| 安装时提示 `no clangd zip supplied` | `vendor\` 里缺包；重新拷入或用 `-ClangdZip` 指定 |
+| 安装时 clangd 下载失败 | 网络问题；用 `-ClangdZip <本地zip>` 重跑 |
 | Zed 日志出现 `downloading ...clangd` 后失败 | 说明 `lsp.clangd.binary` 没生效；检查 settings.json 是否被正确合并，重启 Zed |
 | 打开工程不跳转 | ① 打开的是工程根目录？② 命令面板执行 `Restart Language Server`；③ 看 `%LOCALAPPDATA%\Zed\keil-kit.log` 是否 `[ok]` |
 | F7 没反应 | ① `tasks.json` 是否存在；② 工程根目录下有没有 `.uvprojx`；③ 命令面板搜 `task` 看列表 |
