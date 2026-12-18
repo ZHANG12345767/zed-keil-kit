@@ -430,6 +430,7 @@ Write-Host "  1. Restart Zed (or run 'Restart Language Server' from the command 
 Write-Host "  2. Open a Keil project ROOT folder (the one containing Project\Project.uvprojx)"
 Write-Host "  3. Wait a few seconds for indexing, then F12 jumps across files"
 Write-Host "  4. Ctrl+Alt+F formats the file with AStyle, Ctrl+Alt+Shift+F formats the selection"
+Write-Host "  5. F7 builds with Keil (UV4) and prints clickable file:line errors; Shift+F7 rebuilds all"
 Write-Host "  5. Run verify.ps1 to check the whole chain"
 
 if ($script:Warnings -gt 0) {
