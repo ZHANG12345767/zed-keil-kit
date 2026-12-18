@@ -170,29 +170,50 @@ if (-not $SkipClangd) {
                 'https://github.com/clangd/clangd/releases/download/23.1.0/clangd-windows-23.1.0.zip'
             )
             $tmpZip = Join-Path $env:TEMP 'clangd-windows-23.1.0.zip'
+            $expected = 29690805   # clangd-windows-23.1.0.zip 的字节数
             $downloaded = $false
+
+            Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
+            function Test-ZipOk([string]$path) {
+                try {
+                    $z = [IO.Compression.ZipFile]::OpenRead($path)
+                    $ok = $z.Entries.Count -gt 0
+                    $z.Dispose()
+                    return $ok
+                }
+                catch { return $false }
+            }
+
             foreach ($u in $clangdUrls) {
                 if ($downloaded) { break }
                 Write-Info "  try $u"
-                # 镜像对大文件容易断流：用 -C - 断点续传，最多重试 4 轮
-                for ($attempt = 1; $attempt -le 4; $attempt++) {
-                    if (Test-Path -LiteralPath $tmpZip) {
-                        $len = (Get-Item $tmpZip).Length
-                        if ($len -gt 20MB) { $downloaded = $true; break }
+                # 镜像对大文件容易断流：前两轮 -C - 续传，第三轮重新下载（防止续传出错位）
+                for ($attempt = 1; $attempt -le 3; $attempt++) {
+                    if ((Test-Path -LiteralPath $tmpZip) -and ((Get-Item $tmpZip).Length -ge $expected) -and (Test-ZipOk $tmpZip)) {
+                        $downloaded = $true; break
+                    }
+                    if ($attempt -eq 3 -and (Test-Path -LiteralPath $tmpZip)) {
+                        Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
                     }
                     $errFile = Join-Path $env:TEMP 'clangd-dl.err'
-                    $curlArgs = @('-L', '-C', '-', '--retry', '2', '-m', '600', '--fail', '-o', $tmpZip, $u)
+                    if ($attempt -le 2) {
+                        $curlArgs = @('-L', '-C', '-', '--retry', '2', '-m', '900', '--fail', '-o', $tmpZip, $u)
+                    }
+                    else {
+                        $curlArgs = @('-L', '--retry', '2', '-m', '900', '--fail', '-o', $tmpZip, $u)
+                    }
                     $exit = -1
                     try {
                         $cp = Start-Process -FilePath 'curl.exe' -ArgumentList $curlArgs -NoNewWindow -Wait -PassThru -RedirectStandardError $errFile -ErrorAction Stop
                         $exit = $cp.ExitCode
                     }
                     catch { $exit = -1 }
-                    if ((Test-Path -LiteralPath $tmpZip) -and ((Get-Item $tmpZip).Length -gt 20MB)) {
+                    if ((Test-Path -LiteralPath $tmpZip) -and ((Get-Item $tmpZip).Length -ge $expected) -and (Test-ZipOk $tmpZip)) {
                         $downloaded = $true
                         break
                     }
-                    Write-Info ("    attempt {0} incomplete (curl exit {1}), retrying..." -f $attempt, $exit)
+                    $size = if (Test-Path -LiteralPath $tmpZip) { (Get-Item $tmpZip).Length } else { 0 }
+                    Write-Info ("    attempt {0}: {1}/{2} bytes (curl exit {3})" -f $attempt, $size, $expected, $exit)
                     Start-Sleep -Seconds 2
                 }
             }
