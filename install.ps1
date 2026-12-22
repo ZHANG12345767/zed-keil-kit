@@ -47,6 +47,8 @@ function Write-Info([string]$msg) { Write-Host "        $msg" -ForegroundColor D
 # --------------------------------------------------------------------------
 function ConvertFrom-Jsonc {
     param([string]$Text)
+    # 去掉可能存在的 UTF-8 BOM
+    $Text = $Text.TrimStart([char]0xFEFF)
     $sb = New-Object System.Text.StringBuilder
     $i = 0; $inStr = $false; $esc = $false
     while ($i -lt $Text.Length) {
@@ -66,6 +68,15 @@ function ConvertFrom-Jsonc {
     }
     $clean = [regex]::Replace($sb.ToString(), ',(\s*[}\]])', '$1')
     return ($clean | ConvertFrom-Json)
+}
+
+# 读取 JSON 数组文件，始终返回数组（ConvertFrom-Json 对单元素数组会解包）
+function Get-JsonArray {
+    param([string]$Path)
+    $parsed = ConvertFrom-Jsonc (Get-Content -LiteralPath $Path -Raw -Encoding UTF8)
+    $result = @()
+    foreach ($item in $parsed) { $result += $item }
+    return , $result
 }
 
 function Get-OrAdd-Object {
@@ -345,36 +356,46 @@ if (-not (Test-Path -LiteralPath $keymapPath)) {
 }
 else {
     New-Backup $keymapPath
-    $existing = @(ConvertFrom-Jsonc (Get-Content -LiteralPath $keymapPath -Raw -Encoding UTF8))
+    $existingList = New-Object System.Collections.ArrayList
+    foreach ($blk in (Get-JsonArray -Path $keymapPath)) { [void]$existingList.Add($blk) }
 
-    # 用"标记键"判断我们每个块是否已经存在：
-    #   Editor 块 -> ctrl-alt-f；Workspace 块 -> f7
-    $markers = @{ 'Editor' = 'ctrl-alt-f'; 'Workspace' = 'f7' }
-    $missing = @()
+    # 按 context 合并：已有同 context 的块就补缺失的键，没有就追加整块
+    $added = 0
     foreach ($ours in $oursKeymap) {
         $ctx = [string]$ours.context
-        $marker = $markers[$ctx]
-        $present = $false
-        if ($marker) {
-            foreach ($blk in $existing) {
-                if ($blk.PSObject.Properties['bindings'] -and $blk.bindings.PSObject.Properties[$marker]) { $present = $true }
+        $target = $null
+        foreach ($blk in $existingList) {
+            if ([string]$blk.context -eq $ctx) { $target = $blk; break }
+        }
+        if (-not $target) {
+            [void]$existingList.Add($ours)
+            $added++
+            continue
+        }
+        if (-not $target.PSObject.Properties['bindings']) {
+            $target | Add-Member -NotePropertyName 'bindings' -NotePropertyValue (New-Object PSObject)
+        }
+        foreach ($prop in $ours.bindings.PSObject.Properties) {
+            if (-not $target.bindings.PSObject.Properties[$prop.Name]) {
+                $target.bindings | Add-Member -NotePropertyName $prop.Name -NotePropertyValue $prop.Value -Force
+                $added++
             }
         }
-        if (-not $present) { $missing += $ours }
     }
 
-    if ($missing.Count -eq 0) {
+    if ($added -eq 0) {
         Write-Info "bindings already present, keymap left as is"
     }
     else {
-        Save-Json -Object (@($existing + $missing)) -Path $keymapPath
-        Write-Ok "keymap.json merged (+$($missing.Count) block)"
+        Save-Json -Object ($existingList.ToArray()) -Path $keymapPath
+        Write-Ok "keymap.json merged (+$added binding)"
     }
 }
 
 # ---- tasks.json（F7 编译任务，路径按本机安装位置生成）----
 $tasksPath = Join-Path $ZedConfigDir 'tasks.json'
 $keilBuild = Join-Path $binDir 'keil-build.ps1'
+$keilInfo = Join-Path $binDir 'keil-project-info.ps1'
 $ourTasks = @(
     [pscustomobject]@{
         label                = 'Keil: 编译 (Build)'
@@ -393,6 +414,15 @@ $ourTasks = @(
         reveal               = 'always'
         use_new_terminal     = $false
         allow_concurrent_runs = $false
+    },
+    [pscustomobject]@{
+        label                = 'Keil: 工程文件清单'
+        command              = $powershell
+        args                 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $keilInfo, '-Includes')
+        cwd                  = '$ZED_WORKTREE_ROOT'
+        reveal               = 'always'
+        use_new_terminal     = $false
+        allow_concurrent_runs = $false
     }
 )
 
@@ -403,14 +433,17 @@ if (-not (Test-Path -LiteralPath $tasksPath)) {
 }
 else {
     New-Backup $tasksPath
-    $existingTasks = @(ConvertFrom-Jsonc (Get-Content -LiteralPath $tasksPath -Raw -Encoding UTF8))
+    $existingTasks = Get-JsonArray -Path $tasksPath
     $labels = @($existingTasks | ForEach-Object { [string]$_.label })
     $add = @($ourTasks | Where-Object { $labels -notcontains [string]$_.label })
     if ($add.Count -eq 0) {
         Write-Info "tasks already present, tasks.json left as is"
     }
     else {
-        Save-Json -Object (@($existingTasks + $add)) -Path $tasksPath
+        $taskList = New-Object System.Collections.ArrayList
+        foreach ($t in $existingTasks) { [void]$taskList.Add($t) }
+        foreach ($t in $add) { [void]$taskList.Add($t) }
+        Save-Json -Object ($taskList.ToArray()) -Path $tasksPath
         Write-Ok "tasks.json merged (+$($add.Count) task)"
     }
 }

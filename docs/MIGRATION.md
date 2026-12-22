@@ -44,7 +44,8 @@ zed-keil-kit\
 ├─ bin\
 │  ├─ clangd-wrap.ps1       clangd 启动包装器：自动生成 compile_commands.json
 │  ├─ astyle-wrap.ps1       AStyle 外部格式化器桥接（stdin → 临时文件 → stdout）
-│  └─ keil-build.ps1        UV4 编译 + 日志解析（F7 调用它）
+│  ├─ keil-build.ps1        UV4 编译 + 日志解析（F7 调用它）
+│  └─ keil-project-info.ps1 读取 .uvprojx，列出工程实际使用的文件
 ├─ config\
 │  ├─ keymap.json           键位（Notepad++ 风格 + Ctrl+Alt+F + F7）
 │  └─ settings.fragment.jsonc  手动合并用片段
@@ -166,7 +167,40 @@ powershell -File "%LOCALAPPDATA%\Programs\zed-keil-kit\bin\keil-build.ps1" `
   -Root "D:\proj" -Rebuild -Target "Modbus_SLK" -Uv4 "D:\Keil_v5\UV4\UV4.exe"
 ```
 
-### 4.5 只看代码
+### 4.5 工程文件清单（Ctrl+Alt+P）
+
+按 `Ctrl+Alt+P` 运行任务 `Keil: 工程文件清单`，读取当前工程的 `.uvprojx` 并输出：
+
+1. **Target / 器件 / CPU**
+2. **按 Group 列出工程包含的文件**（相对路径 + 类型 + 是否存在）
+3. **统计**：工程文件数 vs 磁盘源码数，以及**磁盘上存在但未加入工程的源码**
+4. **Include 路径**（标注哪些已不存在）与**宏定义**
+5. **头文件分析**（`-Includes`）：哪些 `.h` 真正被 `#include` 到、哪些从未被包含
+
+命令行直接运行：
+
+```powershell
+powershell -File "%LOCALAPPDATA%\Programs\zed-keil-kit\bin\keil-project-info.ps1" -Includes
+# 输出 Markdown 报告
+powershell -File "...\keil-project-info.ps1" -Includes -Markdown -OutFile report.md
+```
+
+示例输出（某 N32G031 工程）：
+
+```
+==> 工程包含的文件（42）
+  [User] 7 个
+      Source\User\main.c                                  C
+      ...
+==> 磁盘上存在但未加入工程的源码（16）
+      Source\Libraries\DALIStack\src\dali.c
+      ...
+==> Include 路径（8）
+    Source\Libraries\CMSIS\CM0\Core  <- 不存在
+==> 头文件: 磁盘 64 个，实际被包含 57 个，从未被包含 7 个
+```
+
+### 4.6 只看代码
 
 侧栏/搜索已自动排除：
 

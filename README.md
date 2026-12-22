@@ -20,6 +20,7 @@
 | 侧栏全是 `.hex/.map/Objects` | 默认全目录扫描 | 排除编译产物，只留源码 |
 | `!=` 显示成 `≠` | 字体连字 | 关闭 `calt/liga/clig` |
 | 缩进风格和 Keil 不一致 | 编辑器默认值不同 | 4 空格 + AStyle（参数照搬 Keil 的 ToolM） |
+| 不知道工程实际用了哪些文件 | 只能去 µVision 里一个个展开 Group | `Ctrl+Alt+P` 读取 `.uvprojx`，列出工程文件 / 未使用文件 / 头文件引用 |
 
 ---
 
@@ -47,6 +48,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
 | `Ctrl+Shift+F` | 全项目文本搜索 |
 | `Ctrl+Alt+F` / `Ctrl+Alt+Shift+F` | AStyle 格式化全文 / 选区 |
 | **`F7`** / **`Shift+F7`** | Keil 增量编译 / 全量重编译 |
+| **`Ctrl+Alt+P`** | 生成工程文件清单（工程文件、未使用源码、头文件包含分析） |
 
 编译输出示例：
 
@@ -115,6 +117,9 @@ Zed ──Ctrl+Alt+F──► bin\astyle-wrap.ps1
 
 Zed ──F7──────────► bin\keil-build.ps1
                         └─ UV4 -b/-r -j0 -o 日志 → 解析为 路径:行: 级别: 消息
+
+Zed ──Ctrl+Alt+P──► bin\keil-project-info.ps1
+                        └─ 解析 .uvprojx → 文件清单 / 未使用文件 / #include 传递分析
 ```
 
 ---

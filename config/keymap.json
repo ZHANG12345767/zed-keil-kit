@@ -32,6 +32,8 @@
       // —— Keil 编译（F7 与 Keil 一致）——
       "f7": ["task::Spawn", { "task_name": "Keil: 编译 (Build)" }],
       "shift-f7": ["task::Spawn", { "task_name": "Keil: 全量重编译 (Rebuild)" }],
+      // —— 工程文件清单（Ctrl+Alt+P）——
+      "ctrl-alt-p": ["task::Spawn", { "task_name": "Keil: 工程文件清单" }],
     },
   },
 ]

@@ -1,4 +1,4 @@
-# verify.ps1 -- post-install checks for the Zed + Keil kit
+﻿# verify.ps1 -- post-install checks for the Zed + Keil kit
 #
 # Usage:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File verify.ps1
@@ -68,6 +68,7 @@ Write-Host "== Files ==" -ForegroundColor Cyan
 Check "kit directory exists"            { Test-Path -LiteralPath $InstallDir }
 Check "clangd-wrap.ps1 present"         { Test-Path -LiteralPath $clangdWrap }
 Check "astyle-wrap.ps1 present"         { Test-Path -LiteralPath $astyleWrap }
+Check "keil-project-info.ps1 present"   { Test-Path -LiteralPath (Join-Path $InstallDir 'bin\keil-project-info.ps1') }
 Check "state\config.json present"       { Test-Path -LiteralPath $statePath }
 if (Test-Path -LiteralPath $statePath) {
     $state = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -140,6 +141,12 @@ if (Test-Path -LiteralPath $keymapPath) {
         }
         $hit
     }
+    Check "Ctrl+Alt+P bound to project info" {
+        $k = @(Get-Jsonc $keymapPath)
+        $hit = $false
+        foreach ($b in $k) { if ($b.bindings.PSObject.Properties['ctrl-alt-p']) { $hit = $true } }
+        $hit
+    }
     Check "F7 bound to the Keil build task" {
         $k = @(Get-Jsonc $keymapPath)
         $hit = $false
@@ -155,6 +162,10 @@ Write-Host "== Zed tasks ==" -ForegroundColor Cyan
 $tasksPath = Join-Path $ZedConfigDir 'tasks.json'
 Check "tasks.json exists" { Test-Path -LiteralPath $tasksPath }
 if (Test-Path -LiteralPath $tasksPath) {
+    Check "Keil project-info task present" {
+        $t = @(Get-Jsonc $tasksPath)
+        @($t | Where-Object { [string]$_.label -eq 'Keil: 工程文件清单' }).Count -gt 0
+    }
     Check "Keil build task present" {
         $t = @(Get-Jsonc $tasksPath)
         @($t | Where-Object { [string]$_.label -like 'Keil:*' }).Count -gt 0
