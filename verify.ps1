@@ -156,7 +156,32 @@ if (Test-Path -LiteralPath $keymapPath) {
         }
         $hit
     }
+    Check "Alt+C bound to inline comment assist" {
+        $k = @(Get-Jsonc $keymapPath)
+        $hit = $false
+        foreach ($b in $k) {
+            $p = $b.bindings.PSObject.Properties['alt-c']
+            if ($p) {
+                $raw = ConvertTo-Json -InputObject $p.Value -Depth 20 -Compress
+                if ($raw -match 'assistant::InlineAssist' -and $raw -match 'almost-embedded-c-style') { $hit = $true }
+            }
+        }
+        $hit
+    }
+    Check "Alt+A selects all then runs inline comment assist" {
+        $k = @(Get-Jsonc $keymapPath)
+        $hit = $false
+        foreach ($b in $k) {
+            $p = $b.bindings.PSObject.Properties['alt-a']
+            if ($p) {
+                $raw = ConvertTo-Json -InputObject $p.Value -Depth 20 -Compress
+                if ($raw -match 'action::Sequence' -and $raw -match 'editor::SelectAll' -and $raw -match 'assistant::InlineAssist' -and $raw -match 'almost-embedded-c-style') { $hit = $true }
+            }
+        }
+        $hit
+    }
 }
+Check "almost-embedded-c-style skill installed" { Test-Path -LiteralPath (Join-Path $env:USERPROFILE '.agents\skills\almost-embedded-c-style\SKILL.md') }
 
 Write-Host "== Zed tasks ==" -ForegroundColor Cyan
 $tasksPath = Join-Path $ZedConfigDir 'tasks.json'

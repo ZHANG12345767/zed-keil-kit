@@ -10,7 +10,10 @@
 # What it changes in Zed (%APPDATA%\Zed):
 #   settings.json  -> lsp.clangd.binary, file_scan_exclusions, buffer_font_features,
 #                     languages.C / languages."C++" formatter
-#   keymap.json    -> Notepad++ style bindings + Ctrl+Alt+F format
+#   keymap.json    -> Notepad++ style bindings + Ctrl+Alt+F format + AI comment shortcuts
+#   ~/.agents/skills/almost-embedded-c-style/ -> shared style skill for Zed and DSH
+#   with -WithAI: settings.json gains the Qwen Token Plan (OpenAI-compatible) DeepSeek
+#                 model, and QWEN_TOKEN_PLAN_CN_API_KEY is set in the user environment
 #   Both files are backed up to <InstallDir>\backup\ before being rewritten.
 #
 # Usage:
@@ -29,6 +32,7 @@ param(
     [ValidateSet('merge', 'fragment')]
     [string]$Mode = 'merge',
     [switch]$SkipClangd,
+    [switch]$WithAI,
     [switch]$Force
 )
 
@@ -140,14 +144,15 @@ $stateDir  = Join-Path $InstallDir 'state'
 $backupDir = Join-Path $InstallDir 'backup'
 foreach ($d in @($binDir, $toolsDir, $stateDir, $backupDir)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 
-Copy-Item (Join-Path $scriptRoot 'bin\clangd-wrap.ps1') $binDir -Force
-Copy-Item (Join-Path $scriptRoot 'bin\astyle-wrap.ps1') $binDir -Force
+Copy-Item (Join-Path $scriptRoot 'bin\*') $binDir -Force
 if (Test-Path (Join-Path $scriptRoot 'tools\keil2clangd.py')) {
     Copy-Item (Join-Path $scriptRoot 'tools\keil2clangd.py') $toolsDir -Force
 }
 $configDir = Join-Path $InstallDir 'config'
 New-Item -ItemType Directory -Force -Path $configDir | Out-Null
 Copy-Item (Join-Path $scriptRoot 'config\*') $configDir -Force
+New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir 'skills') | Out-Null
+Copy-Item (Join-Path $scriptRoot 'skills\*') (Join-Path $InstallDir 'skills') -Recurse -Force
 Write-Ok "scripts copied to $binDir"
 
 # clangd
@@ -273,6 +278,7 @@ if ($Mode -eq 'fragment') {
     Write-Step "Mode=fragment: Zed config untouched"
     Write-Info "snippets: $InstallDir\config\settings.fragment.jsonc and $InstallDir\config\keymap.json"
     Write-Info "merge them into $ZedConfigDir manually (replace <KIT> with $InstallDir)"
+    Write-Info "skill: copy $InstallDir\skills\almost-embedded-c-style to $env:USERPROFILE\.agents\skills\"
     exit 0
 }
 
@@ -345,8 +351,65 @@ foreach ($lang in @('C', 'C++')) {
     )
 }
 
+
+# ---- optional AI comment assistant (-WithAI) ----
+if ($WithAI) {
+    $aiKeyName = 'QWEN_TOKEN_PLAN_CN_API_KEY'
+    $aiKey = [Environment]::GetEnvironmentVariable($aiKeyName, 'User')
+    if (-not $aiKey) { $aiKey = [Environment]::GetEnvironmentVariable($aiKeyName, 'Process') }
+    if (-not $aiKey) {
+        $credPath = Join-Path $env:USERPROFILE '.dsh\.credentials.yaml'
+        if (Test-Path -LiteralPath $credPath) {
+            $credText = Get-Content -LiteralPath $credPath -Raw -Encoding UTF8
+            $m = [regex]::Match($credText, '(?m)^\s*QWEN_TOKEN_PLAN_CN_API_KEY:\s*(.+?)\s*$')
+            if ($m.Success) { $aiKey = $m.Groups[1].Value.Trim().Trim('"').Trim("'") }
+        }
+    }
+    if ($aiKey) {
+        [Environment]::SetEnvironmentVariable($aiKeyName, $aiKey, 'User')
+        Write-Ok "user env $aiKeyName set from DSH credentials"
+    }
+    else {
+        Write-Warn "no $aiKeyName found; set it (or configure a provider in Zed) before using AI comments"
+    }
+
+    $agent = Get-OrAdd-Object $settings 'agent'
+    Set-Property $agent 'default_model' ([pscustomobject]@{ provider = 'qwen-token-plan-cn'; model = 'deepseek-v4.1-flash' })
+    Set-Property $agent 'inline_assistant_model' ([pscustomobject]@{ provider = 'qwen-token-plan-cn'; model = 'deepseek-v4.1-flash' })
+
+    $languageModels = Get-OrAdd-Object $settings 'language_models'
+    $openaiCompat = Get-OrAdd-Object $languageModels 'openai_compatible'
+    $qwen = Get-OrAdd-Object $openaiCompat 'qwen-token-plan-cn'
+    Set-Property $qwen 'api_url' 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1'
+    Set-Property $qwen 'available_models' @(
+        [pscustomobject]@{
+            name = 'deepseek-v4.1-flash'
+            display_name = 'DeepSeek V4.1 Flash'
+            max_tokens = 1000000
+            max_completion_tokens = 65536
+            max_output_tokens = 65536
+            reasoning_effort = 'low'
+        }
+    )
+    Write-Ok 'Zed AI comment model: qwen-token-plan-cn / deepseek-v4.1-flash'
+}
+
 Save-Json -Object $settings -Path $settingsPath
 Write-Ok "settings.json merged"
+
+
+# ---- install the shared style skill into Zed global skills ----
+$skillName = 'almost-embedded-c-style'
+$skillSrc = Join-Path $scriptRoot "skills\$skillName"
+$skillDst = Join-Path (Join-Path $env:USERPROFILE '.agents\skills') $skillName
+if (Test-Path -LiteralPath $skillSrc) {
+    New-Item -ItemType Directory -Force -Path $skillDst | Out-Null
+    Copy-Item (Join-Path $skillSrc '*') $skillDst -Recurse -Force
+    Write-Ok "skill installed: $skillDst"
+}
+else {
+    Write-Warn "skill source missing: $skillSrc"
+}
 
 Write-Step "Merging Zed keymap ($keymapPath)"
 $oursKeymap = @(ConvertFrom-Jsonc (Get-Content (Join-Path $scriptRoot 'config\keymap.json') -Raw -Encoding UTF8))
@@ -456,6 +519,7 @@ Write-Info "install dir : $InstallDir"
 Write-Info "clangd      : $(if ($clangdExe) { $clangdExe } else { 'not installed' })"
 Write-Info "AStyle      : $(if ($astyle) { $astyle } else { 'not found' })"
 Write-Info "Zed config  : $ZedConfigDir"
+Write-Info "skill       : $skillDst"
 Write-Info "backups     : $backupDir"
 Write-Host ""
 Write-Host "Next steps:" -ForegroundColor Cyan
@@ -464,7 +528,8 @@ Write-Host "  2. Open a Keil project ROOT folder (the one containing Project\Pro
 Write-Host "  3. Wait a few seconds for indexing, then F12 jumps across files"
 Write-Host "  4. Ctrl+Alt+F formats the file with AStyle, Ctrl+Alt+Shift+F formats the selection"
 Write-Host "  5. F7 builds with Keil (UV4) and prints clickable file:line errors; Shift+F7 rebuilds all"
-Write-Host "  5. Run verify.ps1 to check the whole chain"
+Write-Host "  6. Run verify.ps1 to check the whole chain"
+if ($WithAI) { Write-Host "  7. AI comments: restart Zed once, then select a function and press Alt+C (Alt+A = whole file)" -ForegroundColor Cyan }
 
 if ($script:Warnings -gt 0) {
     Write-Host ""

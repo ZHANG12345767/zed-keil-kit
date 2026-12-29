@@ -1,11 +1,11 @@
-# Zed + Keil 集成套件 · 迁移手册（v1.2）
+# Zed + Keil 集成套件 · 迁移手册（v1.3）
 
 > 把一台 Windows 机器上的 Zed 配置成"能读 Keil 工程、能跳转、能格式化、能按 F7 编译看错误"的编辑器。
-> 本手册对应 `zed-keil-kit-v1.2.zip`，所有步骤可直接复制执行。
+> 本手册对应 `zed-keil-kit-repo-v1.3.zip`，所有步骤可直接复制执行。
 
-- 版本：v1.2（2026-12-18）
-- 适配：Zed 1.30+（Windows 10/11 x64）、Keil MDK 5、Artistic Style
-- 源机器验证：Zed 1.31.0 / Keil V5.23 / ARMCC 5.06u4 / clangd 23.1.0
+- 版本：v1.3（2026-12-29）
+- 适配：Zed 1.30+（Windows 10/11 x64）、Keil MDK 5、Artistic Style；AI 注释需 Zed 1.33+ 与已配置的模型
+- 源机器验证：Zed 1.33.0（AI 注释）/ v1.2 基线 Zed 1.31.0、Keil V5.23、ARMCC 5.06u4、clangd 23.1.0
 
 ---
 
@@ -39,7 +39,7 @@
 ```
 zed-keil-kit\
 ├─ install.ps1              一键安装（合并 Zed 配置 + 备份）
-├─ verify.ps1               自检 21 项
+├─ verify.ps1               自检 30 项
 ├─ uninstall.ps1            还原 Zed 配置、删除套件
 ├─ bin\
 │  ├─ clangd-wrap.ps1       clangd 启动包装器：自动生成 compile_commands.json
@@ -47,8 +47,10 @@ zed-keil-kit\
 │  ├─ keil-build.ps1        UV4 编译 + 日志解析（F7 调用它）
 │  └─ keil-project-info.ps1 读取 .uvprojx，列出工程实际使用的文件
 ├─ config\
-│  ├─ keymap.json           键位（Notepad++ 风格 + Ctrl+Alt+F + F7）
+│  ├─ keymap.json           键位（Notepad++ 风格 + Ctrl+Alt+F + F7 + Alt+C/Alt+A AI 注释）
 │  └─ settings.fragment.jsonc  手动合并用片段
+├─ skills\
+│  └─ almost-embedded-c-style\  AI 注释规范（SKILL.md + references/）
 ├─ tools\
 │  └─ keil2clangd.py        批量 .uvprojx → compile_commands.json（需 python）
 └─ backup\                  安装时自动生成的配置备份
@@ -73,6 +75,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 | `-ClangdZip` | 自动下载 | 用本地 zip 代替在线下载 |
 | `-Mode fragment` | `merge` | 只解压，不动 Zed 配置 |
 | `-SkipClangd` | — | 已有 clangd，跳过解压 |
+| `-WithAI` | — | 配置 AI 注释模型：复用 DSH 的 Qwen Token Plan key，默认 deepseek-v4.1-flash |
 | `-Force` | — | 覆盖已存在文件 |
 
 退出码：`0` 成功 / `2` 成功但有告警（如找不到 AStyle）/ `1` 失败。
@@ -87,8 +90,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
    - `file_scan_exclusions` → 追加 Keil 产物排除规则
    - `buffer_font_features` → 关闭连字
    - `languages.C` / `C++` → `tab_size 4`、AStyle 外部格式化器
-5. **合并** `keymap.json`：Notepad++ 键位 + `Ctrl+Alt+F` + `F7`
+5. **合并** `keymap.json`：Notepad++ 键位 + `Ctrl+Alt+F` + `F7` + `Alt+C` / `Alt+A` AI 注释快捷键
 6. **合并** `tasks.json`：`Keil: 编译 (Build)`、`Keil: 全量重编译 (Rebuild)`
+7. 安装 `skills\almost-embedded-c-style\` 到 `%USERPROFILE%\.agents\skills\`（Zed / DSH 共用）
+8. 加 `-WithAI` 时：把 `agent.default_model` / `agent.inline_assistant_model` 设为 `qwen-token-plan-cn/deepseek-v4.1-flash`，并写入 `language_models.openai_compatible.qwen-token-plan-cn`；存在 DSH 凭据时复用 `QWEN_TOKEN_PLAN_CN_API_KEY` 到用户环境变量（重启 Zed 生效）
 
 所有被改的文件都会先备份到 `<InstallDir>\backup\*.bak-时间戳`。
 
@@ -212,6 +217,19 @@ Objects/ Listings/ Output/ DebugConfig/ build/ .cache/
 
 想临时搜被排除的内容，只能改 `file_scan_exclusions`。
 
+### 4.7 AI 函数注释（Alt+C / Alt+A）
+
+先打开 Zed 的 AI 并确认已有可用模型（`agent: open settings`）。
+
+| 快捷键 | 作用 |
+|---|---|
+| **Alt+C** | 选中一个或多个函数后按，按 `almost-embedded-c-style` R6 模板补全/修正英文注释条（不改代码） |
+| **Alt+A** | 不用先选：自动全选当前文件，打开同一提示词，对全文件所有函数执行 |
+
+弹出已预填的 Inline Assistant 提示词后按回车发送；不满意可 `Ctrl+Z` 撤销。整文件在 836 行的 `adc.c` 上实测约 72 秒，去掉注释后代码与原文一致。
+
+配置模型：推荐重跑 `install.ps1 -WithAI`，它会从 `%USERPROFILE%\.dsh\.credentials.yaml` 读取 `QWEN_TOKEN_PLAN_CN_API_KEY`（否则看同名环境变量）并写入用户环境变量，同时写好 `qwen-token-plan-cn` 的 OpenAI-compatible 配置；重启 Zed 后生效。不用 DSH 时可在 `agent: open settings` 里配其它模型。提示词在 `config/keymap.json`，可自行修改。
+
 ---
 
 ## 5. 校验
@@ -228,7 +246,8 @@ powershell ... -File .\verify.ps1 -ProjectDir "D:\zq\Firmware\...\AC88_Modbus_N3
 
 检查项包括：clangd 可执行、包装器能拉起 clangd、AStyle 桥能格式化 `if(x!=0)`、
 `settings.json` 含 `lsp.clangd.binary`/格式化器/连字开关/排除规则、
-`keymap.json` 含 `ctrl-alt-f` 和 `f7`、`tasks.json` 含 Keil 任务、
+`keymap.json` 含 `ctrl-alt-f`、`f7`、`alt-c`、`alt-a`，`tasks.json` 含 Keil 任务，
+`~/.agents/skills/almost-embedded-c-style/SKILL.md` 存在；
 指定工程时 `compile_commands.json` 已生成且有内容。
 
 预期输出：`All checks passed.`，退出码 0。
@@ -245,6 +264,8 @@ powershell ... -File .\verify.ps1 -ProjectDir "D:\zq\Firmware\...\AC88_Modbus_N3
 | F7 没反应 | ① `tasks.json` 是否存在；② 工程根目录下有没有 `.uvprojx`；③ 命令面板搜 `task` 看列表 |
 | F7 报 `找不到 UV4.exe` | Keil 不在默认路径；用 `-Uv4` 指定，或改脚本里的 `$candidates` |
 | 中文注释乱码 | Keil 源码多为 GBK；Zed 右下角编码按钮切 `GB2312/GBK`，编辑前确认编码 |
+| 按 Alt+C / Alt+A 没反应 | 先在 `agent: open settings` 配置模型并重启 Zed；确认 `config/keymap.json` 已合并；若 Alt+A 的 `action::Sequence` 没生效，可手工 `Ctrl+A` 后按 Alt+C |
+| AI 注释没改对 | `Ctrl+Z` 撤销；全文件比单函数慢很多，先拿一个函数试 |
 | 缩进忽宽忽窄 | AStyle 输出 4 空格；确保 `languages.C.hard_tabs` 为 `false` |
 | 手改 `.ps1` 后语法报错 | 含中文的 ps1 必须存 **UTF-8 with BOM**（PowerShell 5.1 否则按 GBK 解析） |
 

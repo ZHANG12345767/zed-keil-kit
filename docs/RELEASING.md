@@ -3,12 +3,13 @@
 当前仓库未自动打包。发布新版本：
 
 ```powershell
-# 1. 从仓库目录打 zip（排除 .git）
-$out = "zed-keil-kit-v1.3.zip"
-Compress-Archive -Path .\* -DestinationPath $out -Force
+# 1. 从仓库目录打 zip（只打已跟踪文件，自动排除 .git / vendor 等）
+$out = "..\zed-keil-kit-repo-v1.3.zip"
+git archive --format=zip --output $out HEAD
 
-# 2. 建 tag 并发布
-git tag v1.3
+# 2. 先推 main，再打 tag 发布
+git push origin main
+git tag -a v1.3 -m "v1.3"
 git push origin v1.3
 gh release create v1.3 $out --title "v1.3" --notes "变更说明"
 ```

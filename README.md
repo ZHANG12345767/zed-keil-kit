@@ -1,8 +1,15 @@
 # zed-keil-kit
 
-把 [Zed](https://zed.dev) 变成**能读 Keil MDK 工程**的编辑器：跨文件跳转、代码补全、AStyle 格式化、按 `F7` 编译看错误。
+把 [Zed](https://zed.dev) 变成**能读 Keil MDK 工程**的编辑器：跨文件跳转、代码补全、AStyle 格式化、按 `F7` 编译看错误；v1.3 增加按 `Alt+C` / `Alt+A` 用 DeepSeek 按 `almost-embedded-c-style` 补全函数注释。
 
 面向嵌入式开发者——尤其是国内网络环境下 GitHub 直连不畅、Zed 自带 clangd 下载失败的场景。
+
+## v1.3 更新（2026-12-29）
+
+- **AI 函数注释**：`Alt+C` 补选区（单/多个函数），`Alt+A` 自动全选并注释整个文件；内置 `almost-embedded-c-style` skill 与 DeepSeek V4.1 Flash 提示词。
+- 安装器新增 `-WithAI`：复用 DSH 的 Qwen Token Plan 凭据，配置 `deepseek-v4.1-flash` 为默认模型和 Inline Assistant 模型。
+- 包含 v1.2 之后的 `Ctrl+Alt+P` 工程文件清单、clangd 下载加固与文档更新。
+- 修复安装器漏拷贝 `bin\keil-build.ps1` / `bin\keil-project-info.ps1`（全新安装时 F7 / Ctrl+Alt+P 找不到脚本）。
 
 <p align="center">
   <em>Zed 1.30+ · Windows 10/11 x64 · Keil MDK 5 · PowerShell 5.1</em>
@@ -21,6 +28,7 @@
 | `!=` 显示成 `≠` | 字体连字 | 关闭 `calt/liga/clig` |
 | 缩进风格和 Keil 不一致 | 编辑器默认值不同 | 4 空格 + AStyle（参数照搬 Keil 的 ToolM） |
 | 不知道工程实际用了哪些文件 | 只能去 µVision 里一个个展开 Group | `Ctrl+Alt+P` 读取 `.uvprojx`，列出工程文件 / 未使用文件 / 头文件引用 |
+| 写函数注释反复抄格式 | 要求 `////` + `@brief/@param/@retval`，还要和签名一致 | `Alt+C` / `Alt+A` 用 DeepSeek V4.1 Flash 按 `almost-embedded-c-style` 自动生成/修正注释条 |
 
 ---
 
@@ -49,6 +57,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
 | `Ctrl+Alt+F` / `Ctrl+Alt+Shift+F` | AStyle 格式化全文 / 选区 |
 | **`F7`** / **`Shift+F7`** | Keil 增量编译 / 全量重编译 |
 | **`Ctrl+Alt+P`** | 生成工程文件清单（工程文件、未使用源码、头文件包含分析） |
+| **`Alt+C`** | AI 函数注释：补选中函数（也可手工多选/全选） |
+| **`Alt+A`** | AI 函数注释：自动全选当前文件并注释整个文件 |
 
 编译输出示例：
 
@@ -66,6 +76,21 @@ C:\...\Source\User\main.c:2: error: #20: identifier "undefined_symbol_xyz" is un
 
 `Ctrl + 点击` 那条 `路径:行号:` 即可跳到出错位置。
 
+### AI 函数注释（v1.3）
+
+先在 Zed 中打开 AI 并确认有可用模型（`agent: open settings`）。
+
+| 快捷键 | 行为 |
+|---|---|
+| **`Alt+C`** | 选中函数后按，按 `almost-embedded-c-style` 的 R6 注释条补全或修正注释；只改注释，不改代码 |
+| **`Alt+A`** | 不用先选择：自动全选当前文件，再打开同一套 Inline Assistant 提示词，对整个文件执行 |
+
+- 按快捷键后会弹出已填好的提示词，按回车发送；完成后不满意可 `Ctrl+Z` 撤销。
+- 整文件在 836 行的 `adc.c` 上实测约 72 秒，去掉注释后代码与原文一致；文件越大越慢。
+- 提示词在 `config/keymap.json`，可按自己的规范改。
+- 推荐用 `install.ps1 -WithAI` 配置模型：它从 DSH 的 `%USERPROFILE%\.dsh\.credentials.yaml` 读取 `QWEN_TOKEN_PLAN_CN_API_KEY`（读不到再查同名环境变量）并写入用户环境变量；同时写入 `language_models.openai_compatible.qwen-token-plan-cn`，把 `agent.default_model` / `agent.inline_assistant_model` 设为 `deepseek-v4.1-flash`。**重启 Zed** 才读取新的环境变量。
+- 不用 DSH 时，在 `agent: open settings` 里配置任意模型（如 OpenAI-compatible）即可；快捷键提示词不依赖具体 provider。
+
 ---
 
 ## 安装参数
@@ -78,6 +103,7 @@ C:\...\Source\User\main.c:2: error: #20: identifier "undefined_symbol_xyz" is un
 | `-ClangdZip` | 自动下载 | 用本地 zip 代替在线下载 |
 | `-Mode fragment` | `merge` | 只解压，不改 Zed 配置（输出手动合并片段） |
 | `-SkipClangd` | — | 已有 clangd，跳过安装 |
+| `-WithAI` | — | 配置 DeepSeek V4.1 Flash 注释模型（复用 DSH 的 Qwen Token Plan key，见上） |
 
 安装器会**先备份**再修改，备份在 `<InstallDir>\backup\*.bak-时间戳`。
 
@@ -91,15 +117,21 @@ C:\...\Source\User\main.c:2: error: #20: identifier "undefined_symbol_xyz" is un
 - `file_scan_exclusions` → 追加 Keil 产物规则
 - `buffer_font_features` → 关闭连字
 - `languages.C` / `C++` → `tab_size: 4` + AStyle 外部格式化器
+- 加 `-WithAI` 时：`agent.default_model` / `agent.inline_assistant_model` → `qwen-token-plan-cn/deepseek-v4.1-flash`，并新增 `language_models.openai_compatible.qwen-token-plan-cn`
 
 **`%APPDATA%\Zed\keymap.json`**
 
 - Editor 块：Notepad++ 风格键位 + `Ctrl+Alt+F` 格式化
 - Workspace 块：`F7` / `Shift+F7` 编译
+- `Editor && mode == full` 块：`Alt+C` 选区注释、`Alt+A` 全文件注释（AI，v1.3）
 
 **`%APPDATA%\Zed\tasks.json`**
 
 - `Keil: 编译 (Build)`、`Keil: 全量重编译 (Rebuild)`
+
+**`%USERPROFILE%\.agents\skills\almost-embedded-c-style\`**
+
+- `SKILL.md` + `references/`：`almost-embedded-c-style` 规范；Zed Agent 可用 `/almost-embedded-c-style`，DSH 也会扫描这个目录
 
 ---
 
