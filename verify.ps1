@@ -156,11 +156,11 @@ if (Test-Path -LiteralPath $keymapPath) {
         }
         $hit
     }
-    Check "Alt+M bound to inline comment assist" {
+    Check "Alt+C bound to inline comment assist" {
         $k = @(Get-Jsonc $keymapPath)
         $hit = $false
         foreach ($b in $k) {
-            $p = $b.bindings.PSObject.Properties['alt-m']
+            $p = $b.bindings.PSObject.Properties['alt-c']
             if ($p) {
                 $raw = ConvertTo-Json -InputObject $p.Value -Depth 20 -Compress
                 if ($raw -match 'assistant::InlineAssist' -and $raw -match 'almost-embedded-c-style') { $hit = $true }
@@ -168,11 +168,11 @@ if (Test-Path -LiteralPath $keymapPath) {
         }
         $hit
     }
-    Check "old Alt+C comment binding removed" {
+    Check "old Alt+A comment binding removed" {
         $k = @(Get-Jsonc $keymapPath)
         $old = $false
         foreach ($b in $k) {
-            $p = $b.bindings.PSObject.Properties['alt-c']
+            $p = $b.bindings.PSObject.Properties['alt-a']
             if ($p) {
                 $raw = ConvertTo-Json -InputObject $p.Value -Depth 20 -Compress
                 if ($raw -match 'assistant::InlineAssist' -and $raw -match 'almost-embedded-c-style') { $old = $true }
@@ -181,11 +181,24 @@ if (Test-Path -LiteralPath $keymapPath) {
         -not $old
     }
 
-    Check "Alt+A selects all then runs inline comment assist" {
+    Check "old Alt+M comment binding removed" {
+        $k = @(Get-Jsonc $keymapPath)
+        $old = $false
+        foreach ($b in $k) {
+            $p = $b.bindings.PSObject.Properties['alt-m']
+            if ($p) {
+                $raw = ConvertTo-Json -InputObject $p.Value -Depth 20 -Compress
+                if ($raw -match 'assistant::InlineAssist' -and $raw -match 'almost-embedded-c-style') { $old = $true }
+            }
+        }
+        -not $old
+    }
+
+    Check "Alt+Q selects all then runs inline comment assist" {
         $k = @(Get-Jsonc $keymapPath)
         $hit = $false
         foreach ($b in $k) {
-            $p = $b.bindings.PSObject.Properties['alt-a']
+            $p = $b.bindings.PSObject.Properties['alt-q']
             if ($p) {
                 $raw = ConvertTo-Json -InputObject $p.Value -Depth 20 -Compress
                 if ($raw -match 'action::Sequence' -and $raw -match 'editor::SelectAll' -and $raw -match 'assistant::InlineAssist' -and $raw -match 'almost-embedded-c-style') { $hit = $true }

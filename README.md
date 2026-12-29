@@ -1,17 +1,22 @@
 # zed-keil-kit
 
-把 [Zed](https://zed.dev) 变成**能读 Keil MDK 工程**的编辑器：跨文件跳转、代码补全、AStyle 格式化、按 `F7` 编译看错误；v1.3 增加按 `Alt+M` / `Alt+A` 用 DeepSeek 按 `almost-embedded-c-style` 补全函数注释。
+把 [Zed](https://zed.dev) 变成**能读 Keil MDK 工程**的编辑器：跨文件跳转、代码补全、AStyle 格式化、按 `F7` 编译看错误；v1.3 增加按 `Alt+C` / `Alt+Q` 用 DeepSeek 按 `almost-embedded-c-style` 补全函数注释。
 
 面向嵌入式开发者——尤其是国内网络环境下 GitHub 直连不畅、Zed 自带 clangd 下载失败的场景。
 
-## v1.3.1 更新（2026-12-29）
+## v1.3.2 更新（2026-12-29）
 
-- 选区注释快捷键由 `Alt+C` 改为 `Alt+M`：`Alt+C` 被 Zed 的搜索框「区分大小写」占用，换一个空闲字母；`Alt+A` 不变。
-- 升级：重跑 `install.ps1` 即可（会先备份 keymap，并移除旧的 `Alt+C` 绑定）。
+- 纠正 v1.3.1 的键位调整：**选区注释恢复为 `Alt+C`**。
+- **整文件注释从 `Alt+A` 改为 `Alt+Q`**：`Alt+A` 与微信默认截图快捷键冲突。
+- 从 v1.3 或 v1.3.1 升级：重跑 `install.ps1` 即可（会先备份 keymap，自动移除旧的 `Alt+A` / `Alt+M` 注释绑定，补齐 `Alt+C` / `Alt+Q`）。
+
+## v1.3.1 更新（2026-12-29，已被 v1.3.2 取代）
+
+- 该版本曾误将选区注释改为 `Alt+M`；请直接升级到 v1.3.2。
 
 ## v1.3 更新（2026-12-29）
 
-- **AI 函数注释**：`Alt+M` 补选区（单/多个函数），`Alt+A` 自动全选并注释整个文件；内置 `almost-embedded-c-style` skill 与 DeepSeek V4.1 Flash 提示词。
+- **AI 函数注释**：`Alt+C` 补选区（单/多个函数），`Alt+Q` 自动全选并注释整个文件；内置 `almost-embedded-c-style` skill 与 DeepSeek V4.1 Flash 提示词。
 - 安装器新增 `-WithAI`：复用 DSH 的 Qwen Token Plan 凭据，配置 `deepseek-v4.1-flash` 为默认模型和 Inline Assistant 模型。
 - 包含 v1.2 之后的 `Ctrl+Alt+P` 工程文件清单、clangd 下载加固与文档更新。
 - 修复安装器漏拷贝 `bin\keil-build.ps1` / `bin\keil-project-info.ps1`（全新安装时 F7 / Ctrl+Alt+P 找不到脚本）。
@@ -33,7 +38,7 @@
 | `!=` 显示成 `≠` | 字体连字 | 关闭 `calt/liga/clig` |
 | 缩进风格和 Keil 不一致 | 编辑器默认值不同 | 4 空格 + AStyle（参数照搬 Keil 的 ToolM） |
 | 不知道工程实际用了哪些文件 | 只能去 µVision 里一个个展开 Group | `Ctrl+Alt+P` 读取 `.uvprojx`，列出工程文件 / 未使用文件 / 头文件引用 |
-| 写函数注释反复抄格式 | 要求 `////` + `@brief/@param/@retval`，还要和签名一致 | `Alt+M` / `Alt+A` 用 DeepSeek V4.1 Flash 按 `almost-embedded-c-style` 自动生成/修正注释条 |
+| 写函数注释反复抄格式 | 要求 `////` + `@brief/@param/@retval`，还要和签名一致 | `Alt+C` / `Alt+Q` 用 DeepSeek V4.1 Flash 按 `almost-embedded-c-style` 自动生成/修正注释条 |
 
 ---
 
@@ -62,8 +67,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\verify.ps1
 | `Ctrl+Alt+F` / `Ctrl+Alt+Shift+F` | AStyle 格式化全文 / 选区 |
 | **`F7`** / **`Shift+F7`** | Keil 增量编译 / 全量重编译 |
 | **`Ctrl+Alt+P`** | 生成工程文件清单（工程文件、未使用源码、头文件包含分析） |
-| **`Alt+M`** | AI 函数注释：补选中函数（也可手工多选/全选） |
-| **`Alt+A`** | AI 函数注释：自动全选当前文件并注释整个文件 |
+| **`Alt+C`** | AI 函数注释：补选中函数（也可手工多选/全选） |
+| **`Alt+Q`** | AI 函数注释：自动全选当前文件并注释整个文件 |
 
 编译输出示例：
 
@@ -87,8 +92,8 @@ C:\...\Source\User\main.c:2: error: #20: identifier "undefined_symbol_xyz" is un
 
 | 快捷键 | 行为 |
 |---|---|
-| **`Alt+M`** | 选中函数后按，按 `almost-embedded-c-style` 的 R6 注释条补全或修正注释；只改注释，不改代码 |
-| **`Alt+A`** | 不用先选择：自动全选当前文件，再打开同一套 Inline Assistant 提示词，对整个文件执行 |
+| **`Alt+C`** | 选中函数后按，按 `almost-embedded-c-style` 的 R6 注释条补全或修正注释；只改注释，不改代码 |
+| **`Alt+Q`** | 不用先选择：自动全选当前文件，再打开同一套 Inline Assistant 提示词，对整个文件执行 |
 
 - 按快捷键后会弹出已填好的提示词，按回车发送；完成后不满意可 `Ctrl+Z` 撤销。
 - 整文件在 836 行的 `adc.c` 上实测约 72 秒，去掉注释后代码与原文一致；文件越大越慢。
@@ -128,7 +133,7 @@ C:\...\Source\User\main.c:2: error: #20: identifier "undefined_symbol_xyz" is un
 
 - Editor 块：Notepad++ 风格键位 + `Ctrl+Alt+F` 格式化
 - Workspace 块：`F7` / `Shift+F7` 编译
-- `Editor && mode == full` 块：`Alt+M` 选区注释、`Alt+A` 全文件注释（AI，v1.3）
+- `Editor && mode == full` 块：`Alt+C` 选区注释、`Alt+Q` 全文件注释（AI，v1.3）
 
 **`%APPDATA%\Zed\tasks.json`**
 

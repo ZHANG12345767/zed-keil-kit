@@ -422,15 +422,18 @@ else {
     $existingList = New-Object System.Collections.ArrayList
     foreach ($blk in (Get-JsonArray -Path $keymapPath)) { [void]$existingList.Add($blk) }
 
-    # v1.3.1：删除旧版 Alt+C 选区注释绑定（Alt+C 被 Zed 搜索框占用），避免升级后残留
+    # v1.3.2：清理旧版整文件 Alt+A 和 v1.3.1 误改的 Alt+M 注释绑定
+    # （只删我们自己的 assistant 绑定，其他用户绑定不动）；Alt+C 选区绑定保留/补齐
     foreach ($blk in $existingList) {
         if ([string]$blk.context -eq 'Editor && mode == full' -and $blk.bindings) {
-            $old = $blk.bindings.PSObject.Properties['alt-c']
-            if ($old) {
-                $oldRaw = ConvertTo-Json -InputObject $old.Value -Depth 20 -Compress
-                if ($oldRaw -match 'assistant::InlineAssist' -and $oldRaw -match 'almost-embedded-c-style') {
-                    $blk.bindings.PSObject.Properties.Remove('alt-c')
-                    Write-Info "removed old Alt+C comment binding (replaced by Alt+M)"
+            foreach ($oldKey in @('alt-a', 'alt-m')) {
+                $old = $blk.bindings.PSObject.Properties[$oldKey]
+                if ($old) {
+                    $oldRaw = ConvertTo-Json -InputObject $old.Value -Depth 20 -Compress
+                    if ($oldRaw -match 'assistant::InlineAssist' -and $oldRaw -match 'almost-embedded-c-style') {
+                        $blk.bindings.PSObject.Properties.Remove($oldKey)
+                        Write-Info "removed old $oldKey comment binding"
+                    }
                 }
             }
         }
@@ -543,7 +546,7 @@ Write-Host "  3. Wait a few seconds for indexing, then F12 jumps across files"
 Write-Host "  4. Ctrl+Alt+F formats the file with AStyle, Ctrl+Alt+Shift+F formats the selection"
 Write-Host "  5. F7 builds with Keil (UV4) and prints clickable file:line errors; Shift+F7 rebuilds all"
 Write-Host "  6. Run verify.ps1 to check the whole chain"
-if ($WithAI) { Write-Host "  7. AI comments: restart Zed once, then select a function and press Alt+M (Alt+A = whole file)" -ForegroundColor Cyan }
+if ($WithAI) { Write-Host "  7. AI comments: restart Zed once, then select a function and press Alt+C (Alt+Q = whole file)" -ForegroundColor Cyan }
 
 if ($script:Warnings -gt 0) {
     Write-Host ""
